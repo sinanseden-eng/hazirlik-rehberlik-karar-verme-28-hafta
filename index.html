@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Karar Verme Yöntemleri</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        heading: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        'brand-blue': '#3B82F6',
+                        'brand-indigo': '#6366F1',
+                        'brand-purple': '#8B5CF6',
+                        'brand-pink': '#EC4899',
+                        'brand-orange': '#F97316',
+                        'brand-green': '#10B981',
+                        'glass': 'rgba(255, 255, 255, 0.7)',
+                    },
+                    boxShadow: {
+                        'glass': '0 8px 32px 0 rgba(31, 38, 135, 0.07)',
+                        'glow-blue': '0 0 20px rgba(59, 130, 246, 0.5)',
+                        'glow-purple': '0 0 20px rgba(139, 92, 246, 0.5)',
+                        'glow-green': '0 0 20px rgba(16, 185, 129, 0.5)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(99, 102, 241, 0.08), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(236, 72, 153, 0.08), transparent 25%),
+                radial-gradient(circle at 50% 80%, rgba(16, 185, 129, 0.08), transparent 25%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+        
+        /* Floating Background Orbs */
+        .blob {
+            position: absolute;
+            filter: blur(60px);
+            z-index: -1;
+            opacity: 0.6;
+            animation: float 10s infinite ease-in-out alternate;
+        }
+        @keyframes float {
+            0% { transform: translate(0px, 0px) scale(1); }
+            50% { transform: translate(30px, -50px) scale(1.1); }
+            100% { transform: translate(-20px, 20px) scale(0.9); }
+        }
+
+        /* Glassmorphism Classes */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+        }
+
+        .step-card {
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .step-card:hover {
+            transform: translateY(-10px) scale(1.02);
+            box-shadow: 0 25px 30px -5px rgba(0, 0, 0, 0.1), 0 15px 15px -5px rgba(0, 0, 0, 0.04);
+            z-index: 10;
+        }
+
+        .hidden-section { display: none; }
+        .fade-in { animation: fadeIn 0.6s ease-out forwards; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .reveal-content {
+            transition: max-height 0.6s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.6s ease-out;
+            max-height: 0;
+            opacity: 0;
+            overflow: hidden;
+        }
+        .reveal-content.show {
+            max-height: 800px;
+            opacity: 1;
+        }
+
+        /* Timer Pulse Animation */
+        @keyframes pulse-danger {
+            0%, 100% { background-color: #fee2e2; border-color: #fca5a5; }
+            50% { background-color: #ef4444; color: white; border-color: #ef4444; }
+        }
+        .timer-finished { animation: pulse-danger 1.5s infinite; }
+
+        /* Drag and Drop Visuals */
+        .drop-zone {
+            transition: all 0.3s ease;
+            min-height: 150px;
+        }
+        .drop-zone.drag-over {
+            background-color: rgba(255, 255, 255, 0.9);
+            border-style: dashed;
+            transform: scale(1.02);
+        }
+        @keyframes subtle-shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .error-shake { animation: subtle-shake 0.3s ease-in-out 3; }
+        
+        .draggable-item {
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .draggable-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* Gradient Text Utility */
+        .text-gradient {
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Background Blobs -->
+    <div class="blob bg-blue-300 w-96 h-96 rounded-full top-0 left-[-100px]"></div>
+    <div class="blob bg-purple-300 w-96 h-96 rounded-full bottom-0 right-[-100px]" style="animation-delay: -5s;"></div>
+    <div class="blob bg-pink-300 w-64 h-64 rounded-full top-1/2 left-1/3" style="animation-delay: -2s;"></div>
+
+    <!-- Header -->
+    <header class="glass-panel sticky top-0 z-50">
+        <div class="h-1.5 w-full bg-gradient-to-r from-brand-blue via-brand-purple to-brand-pink"></div>
+        <div class="container mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center space-x-4">
+                <div class="bg-gradient-to-br from-brand-blue to-brand-indigo text-white p-3 rounded-2xl shadow-glow-blue transform transition hover:scale-105">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-heading font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-slate-800 to-slate-600">Karar Verme Stilleri</h1>
+                    <p class="text-sm font-bold text-brand-indigo tracking-widest uppercase mt-0.5">Toplam Süre: 40 Dakika</p>
+                </div>
+            </div>
+            
+            <!-- Dynamic Navigation -->
+            <div class="flex space-x-2 bg-white/50 border border-slate-200 p-1.5 rounded-full overflow-x-auto w-full md:w-auto shadow-sm" id="nav-container">
+                <button onclick="showSection('intro')" id="nav-intro" class="px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap">1. Stiller</button>
+                <button onclick="showSection('sort')" id="nav-sort" class="px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap">2. Sınıflandırma</button>
+                <button onclick="showSection('practice')" id="nav-practice" class="px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap">3. Vaka Analizi</button>
+                <button onclick="showSection('exit')" id="nav-exit" class="px-5 py-2 rounded-full text-sm font-bold transition-all whitespace-nowrap">4. Çıkış Kartı</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow container mx-auto px-4 py-8 relative z-10">
+
+        <!-- SECTION 1: KEŞFETME (Karar Verme Stilleri) -->
+        <section id="section-intro" class="fade-in">
+            <div class="glass-panel rounded-[2rem] p-8 md:p-10 relative overflow-hidden mb-8">
+                
+                <!-- Timer Header -->
+                <div class="flex justify-between items-start mb-10 pb-6 border-b border-slate-200/60 relative z-10">
+                    <div class="flex items-center space-x-4">
+                        <div class="bg-white/80 rounded-2xl p-3 flex items-center space-x-4 border border-slate-200 shadow-sm backdrop-blur-md" id="timer-box-intro">
+                            <div class="text-center px-2">
+                                <span class="block text-[10px] text-slate-400 font-extrabold uppercase tracking-widest">Kalan Süre</span>
+                                <span id="timer-display-intro" class="text-3xl font-heading font-black text-brand-indigo">10:00</span>
+                            </div>
+                            <div class="flex flex-col space-y-1.5 border-l border-slate-200 pl-4 pr-1">
+                                <div class="flex space-x-1.5">
+                                    <button onclick="adjustTimer('intro', 1)" class="bg-slate-100 hover:bg-slate-200 text-slate-600 w-7 h-7 rounded-lg text-sm shadow-sm flex items-center justify-center transition font-bold">▲</button>
+                                    <button onclick="adjustTimer('intro', -1)" class="bg-slate-100 hover:bg-slate-200 text-slate-600 w-7 h-7 rounded-lg text-sm shadow-sm flex items-center justify-center transition font-bold">▼</button>
+                                </div>
+                                <button onclick="toggleTimer('intro')" id="timer-btn-intro" class="bg-gradient-to-r from-brand-indigo to-brand-purple text-white w-full py-1.5 rounded-lg text-xs font-extrabold shadow-md hover:shadow-lg transition">Başlat</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-right">
+                        <span class="bg-indigo-100 text-brand-indigo px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase inline-block mb-2 shadow-sm border border-indigo-200">Bölüm 1: Keşfetme</span>
+                        <div class="hidden md:flex bg-white/80 text-slate-500 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 shadow-sm items-center justify-end backdrop-blur-sm">
+                            <svg class="w-4 h-4 mr-2 text-brand-indigo" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            Öğrenci Sayfa Kodu: 4.3.1
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-12 text-center max-w-4xl mx-auto">
+                    <h2 class="text-5xl font-heading font-black text-slate-800 mb-6">Nasıl Karar Veriyoruz?</h2>
+                    <p class="text-slate-600 text-xl font-medium leading-relaxed">
+                        Kararlarımız bizi eylemlere yönlendirir. Verdiğimiz her kararın kısa veya uzun vadeli sonuçları vardır. Peki, siz kararlarınızı alırken genellikle hangi <strong class="text-brand-purple">stili</strong> kullanıyorsunuz?
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mt-10">
+                    <!-- Kararsızlık -->
+                    <div class="step-card bg-gradient-to-b from-slate-50 to-slate-100 p-8 rounded-3xl border border-slate-200 shadow-lg relative">
+                        <div class="absolute -top-6 left-1/2 transform -translate-x-1/2 w-16 h-16 bg-gradient-to-br from-slate-300 to-slate-500 text-white rounded-2xl shadow-lg flex items-center justify-center text-3xl">🤷</div>
+                        <div class="mt-8 text-center">
+                            <h3 class="text-2xl font-heading font-extrabold text-slate-700 mb-4">Karar Verememe <br><span class="text-lg text-slate-500">(Kararsızlık)</span></h3>
+                            <ul class="text-left space-y-3 text-slate-600 font-medium">
+                                <li class="flex items-start"><span class="text-slate-400 mr-2">📌</span> Sizin yerinize başkalarının karar vermesine izin vermek.</li>
+                                <li class="flex items-start"><span class="text-slate-400 mr-2">📌</span> Geleceğinizi belirlemeyi başkalarına veya tesadüflere bırakmak.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Ani Kararlar -->
+                    <div class="step-card bg-gradient-to-b from-orange-50 to-red-50 p-8 rounded-3xl border border-orange-200 shadow-lg relative">
+                        <div class="absolute -top-6 left-1/2 transform -translate-x-1/2 w-16 h-16 bg-gradient-to-br from-orange-400 to-red-500 text-white rounded-2xl shadow-glow-blue flex items-center justify-center text-3xl">⚡</div>
+                        <div class="mt-8 text-center">
+                            <h3 class="text-2xl font-heading font-extrabold text-red-600 mb-4">Ani <br> Kararlar</h3>
+                            <ul class="text-left space-y-3 text-red-800/80 font-medium">
+                                <li class="flex items-start"><span class="text-red-400 mr-2">📌</span> Sonucunu düşünmeden veya çok az düşünerek karar vermek.</li>
+                                <li class="flex items-start"><span class="text-red-400 mr-2">📌</span> Akılcı düşünceyle değil, o anki duygularla hareket etmek.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Sorumlu Kararlar -->
+                    <div class="step-card bg-gradient-to-b from-emerald-50 to-teal-50 p-8 rounded-3xl border border-emerald-200 shadow-lg relative">
+                        <div class="absolute -top-6 left-1/2 transform -translate-x-1/2 w-16 h-16 bg-gradient-to-br from-emerald-400 to-teal-500 text-white rounded-2xl shadow-glow-green flex items-center justify-center text-3xl">🧠</div>
+                        <div class="mt-8 text-center">
+                            <h3 class="text-2xl font-heading font-extrabold text-emerald-700 mb-4">Sorumlu <br> Kararlar</h3>
+                            <ul class="text-left space-y-3 text-emerald-800/80 font-medium">
+                                <li class="flex items-start"><span class="text-emerald-500 mr-2">📌</span> Kararın sizi ve diğerlerini nasıl etkileyeceğini düşünmek.</li>
+                                <li class="flex items-start"><span class="text-emerald-500 mr-2">📌</span> Gerekli bilgileri toplayıp, sonuçları hesaplayarak seçim yapmak.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Discussion Guide -->
+                <div class="mt-12 bg-white/60 backdrop-blur-md border border-brand-blue/20 rounded-2xl p-8 shadow-sm">
+                    <div class="flex items-center mb-6">
+                        <div class="bg-brand-blue/10 p-3 rounded-xl mr-4">
+                            <svg class="w-8 h-8 text-brand-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z"></path></svg>
+                        </div>
+                        <h3 class="text-2xl font-heading font-extrabold text-slate-800">Sınıfça Tartışalım</h3>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-6 ml-2">
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex items-start space-x-4">
+                            <span class="bg-brand-orange text-white font-bold px-3 py-1 rounded-lg text-sm shadow-sm">SORU</span>
+                            <p class="font-medium text-slate-700">Bu stillerden hangisini günlük hayatınızda daha fazla kullanıyorsunuz?</p>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100 flex items-start space-x-4">
+                            <span class="bg-brand-orange text-white font-bold px-3 py-1 rounded-lg text-sm shadow-sm">SORU</span>
+                            <p class="font-medium text-slate-700">"Karar verememe" veya "ani karar vermenin" kabul edilebileceği durumlar var mıdır? Örnek verin.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-10 flex justify-end">
+                    <button onclick="showSection('sort')" class="bg-gradient-to-r from-brand-blue to-brand-indigo text-white px-8 py-4 rounded-full font-bold shadow-glow-blue hover:scale-105 transition-all flex items-center text-lg">
+                        Sonraki Adım: Sınıflandırma Oyunu
+                        <svg class="w-6 h-6 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: SINIFLANDIRMA OYUNU -->
+        <section id="section-sort" class="hidden-section fade-in">
+            <div class="glass-panel rounded-[2rem] p-8 md:p-10 relative overflow-hidden mb-8">
+                
+                <!-- Timer & Header -->
+                <div class="flex justify-between items-start mb-8 pb-6 border-b border-slate-200/60 relative z-10">
+                    <div class="flex items-center space-x-4">
+                        <div class="bg-white/80 rounded-2xl p-3 flex items-center space-x-4 border border-slate-200 shadow-sm" id="timer-box-sort">
+                            <div class="text-center px-2">
+                                <span class="block text-[10px] text-slate-400 font-extrabold uppercase tracking-widest">Kalan Süre</span>
+                                <span id="timer-display-sort" class="text-3xl font-heading font-black text-brand-purple">10:00</span>
+                            </div>
+                            <div class="flex flex-col space-y-1.5 border-l border-slate-200 pl-4 pr-1">
+                                <div class="flex space-x-1.5">
+                                    <button onclick="adjustTimer('sort', 1)" class="bg-slate-100 hover:bg-slate-200 text-slate-600 w-7 h-7 rounded-lg text-sm shadow-sm flex items-center justify-center transition font-bold">▲</button>
+                                    <button onclick="adjustTimer('sort', -1)" class="bg-slate-100 hover:bg-slate-200 text-slate-600 w-7 h-7 rounded-lg text-sm shadow-sm flex items-center justify-center transition font-bold">▼</button>
+                                </div>
+                                <button onclick="toggleTimer('sort')" id="timer-btn-sort" class="bg-gradient-to-r from-brand-purple to-brand-pink text-white w-full py-1.5 rounded-lg text-xs font-extrabold shadow-md hover:shadow-lg transition">Başlat</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="bg-purple-100 text-brand-purple px-4 py-1.5 rounded-full text-xs font-black tracking-widest uppercase inline-block mb-2 shadow-sm border border-purple-200">Bölüm 2: İlişkilendirme</span>
+                        <div class="hidden md:flex bg-white/80 text-slate-500 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 shadow-sm items-center justify-end">
+                            <svg class="w-4 h-4 mr-2 text-brand-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            Öğrenci Sayfa Kodu: 4.3.2
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-8 text-center max-w-4xl mx-auto">
+                    <h2 class="text-4xl font-heading font-extrabold text-slate-800 mb-4">Kararları Sınıflandıralım</h2>
+                    <p class="text-slate-600 text-lg font-medium">Aşağıdaki kararları sürükleyerek, sizce hangi <strong>karar verme stilini gerektirdiğine</strong> göre doğru sütuna yerleştirin. (Önemli: Hayati kararlar sorumluluk gerektirir!)</p>
+                </div>
+
+                <!-- DRAG POOL -->
+                <div class="mb-10">
+                    <div class="flex items-center justify-center mb-4">
+                        <span class="text-2xl mr-2">🧩</span><h3 class="font-heading font-bold text-slate-700 text-xl">Karar Havuzu</h3>
+                    </div>
+                    <div id="pool-zone" class="drop-zone flex flex-wrap gap-4 p-8 bg-white/50 backdrop-blur-sm rounded-[2rem] border-2 border-dashed border-brand-purple/30 min-h-[140px] items-center justify-center shadow-inner" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">
+                        
+                        <!-- Items -->
+                        <div id="item-1" draggable="true" ondragstart="drag(event)" data-expected="responsible" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">🎓</span> Gideceğiniz üniversite
+                        </div>
+                        <div id="item-2" draggable="true" ondragstart="drag(event)" data-expected="responsible" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">🖋️</span> Dövme yaptırmak
+                        </div>
+                        <div id="item-3" draggable="true" ondragstart="drag(event)" data-expected="responsible" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">🚬</span> Sigaraya başlamak
+                        </div>
+                        <div id="item-4" draggable="true" ondragstart="drag(event)" data-expected="responsible" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">🍻</span> Partide alkol alıp almamak
+                        </div>
+                        <div id="item-5" draggable="true" ondragstart="drag(event)" data-expected="responsible" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">📱</span> Sosyal medyada ne paylaşacağınız
+                        </div>
+                        <div id="item-6" draggable="true" ondragstart="drag(event)" data-expected="snap" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">👕</span> Yarın ne giyeceğiniz
+                        </div>
+                        <div id="item-7" draggable="true" ondragstart="drag(event)" data-expected="snap" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">🍿</span> Hafta sonu planınız
+                        </div>
+                        <div id="item-8" draggable="true" ondragstart="drag(event)" data-expected="snap" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">✂️</span> Saç kesiminiz
+                        </div>
+                        <div id="item-9" draggable="true" ondragstart="drag(event)" data-expected="indecision" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">⏰</span> Hafta sonu kaçta kalkacağınız
+                        </div>
+                        <div id="item-10" draggable="true" ondragstart="drag(event)" data-expected="responsible" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">📚</span> Ödev yapma yeri ve zamanı
+                        </div>
+                        <div id="item-11" draggable="true" ondragstart="drag(event)" data-expected="indecision" class="draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center">
+                            <span class="mr-2 text-xl">🎬</span> Gideceğiniz film
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3 DROP ZONES -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 relative z-10">
+                    
+                    <!-- Kararsızlık / Düşük Etkili -->
+                    <div id="zone-indecision" class="drop-zone bg-slate-100/80 p-6 rounded-3xl border-2 border-slate-300 shadow-sm flex flex-col backdrop-blur-md h-full min-h-[300px]" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'indecision')">
+                        <div class="text-center mb-4 pointer-events-none">
+                            <div class="w-12 h-12 bg-slate-400 text-white rounded-full flex items-center justify-center text-xl mx-auto shadow-md mb-2">🤷</div>
+                            <h4 class="font-heading font-bold text-lg text-slate-700">Kararsızlık / Önemsiz</h4>
+                            <p class="text-xs text-slate-500 font-medium">(Geleceği çok etkilemeyen, başkasına bırakılabilen kararlar)</p>
+                        </div>
+                        <div class="drop-container flex-grow flex flex-col gap-3 rounded-2xl"></div>
+                    </div>
+
+                    <!-- Ani Kararlar -->
+                    <div id="zone-snap" class="drop-zone bg-orange-50/80 p-6 rounded-3xl border-2 border-orange-200 shadow-sm flex flex-col backdrop-blur-md h-full min-h-[300px]" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'snap')">
+                        <div class="text-center mb-4 pointer-events-none">
+                            <div class="w-12 h-12 bg-brand-orange text-white rounded-full flex items-center justify-center text-xl mx-auto shadow-md mb-2">⚡</div>
+                            <h4 class="font-heading font-bold text-lg text-orange-800">Ani Kararlar</h4>
+                            <p class="text-xs text-orange-600/80 font-medium">(Duygusal, hızlı alınabilen ancak telafisi nispeten kolay olanlar)</p>
+                        </div>
+                        <div class="drop-container flex-grow flex flex-col gap-3 rounded-2xl"></div>
+                    </div>
+
+                    <!-- Sorumlu Kararlar -->
+                    <div id="zone-responsible" class="drop-zone bg-emerald-50/80 p-6 rounded-3xl border-2 border-emerald-200 shadow-sm flex flex-col backdrop-blur-md h-full min-h-[300px]" ondragover="allowDrop(event)" ondragleave="dragLeave(event)" ondrop="drop(event, 'responsible')">
+                        <div class="text-center mb-4 pointer-events-none">
+                            <div class="w-12 h-12 bg-brand-green text-white rounded-full flex items-center justify-center text-xl mx-auto shadow-glow-green mb-2">🧠</div>
+                            <h4 class="font-heading font-bold text-lg text-emerald-800">Sorumlu Kararlar</h4>
+                            <p class="text-xs text-emerald-600/80 font-medium">(Hayatı etkileyen, ciddi düşünülmesi ve sonuçları hesaplanması gerekenler)</p>
+                        </div>
+                        <div class="drop-container flex-grow flex flex-col gap-3 rounded-2xl"></div>
+                    </div>
+                </div>
+
+                <!-- Validation Check Button & Feedback -->
+                <div class="mt-10 flex flex-col items-center">
+                    <button onclick="checkSortAnswers()" class="bg-gradient-to-r from-brand-purple to-brand-pink text-white px-10 py-4 rounded-full font-bold shadow-glow-purple transform hover:scale-105 transition-all flex items-center space-x-3 text-lg">
+                        <span class="text-2xl">✨</span><span>Sonuçları Kontrol Et</span>
+                    </button>
+                    
+                    <div id="sort-feedback" class="mt-8 w-full max-w-4xl space-y-4 hidden fade-in"></div>
+                </div>
+
+                <!-- Hidden Conclusion Message -->
+                <div class="mt-12 border-t border-slate-200/60 pt-8 flex flex-col items-center">
+                    <button onclick="toggleContent('sort-conclusion', this)" class="bg-white border-2 border-brand-purple text-brand-purple px-6 py-2 rounded-full font-bold shadow-sm hover:bg-brand-purple hover:text-white transition-all flex items-center space-x-2">
+                        <span class="text-lg">💡</span><span>Öğretmen Notunu Göster</span>
+                    </button>
+                    <div id="sort-conclusion" class="reveal-content w-full max-w-4xl mt-6">
+                        <div class="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-2xl p-8 border border-indigo-100 text-center shadow-inner">
+                            <p class="text-indigo-900 text-lg leading-relaxed font-semibold">
+                                "Bazı durumlarda belli karar verme şekillerini kullanmamız gerektiğini anlamak, bizi <strong class="bg-white px-2 py-1 rounded text-brand-indigo shadow-sm">sorumluluk taşıyan kararlar vermeye</strong> yöneltir. Olgunlaştıkça, eskiden ani kararlar verdiğiniz konularda artık daha çok düşünüp sorumluluk alarak karar verdiğinizi göreceksiniz."
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-10 flex flex-col sm:flex-row justify-between items-center gap-4 border-t border-slate-200/60 pt-6">
+                    <button onclick="showSection('intro')" class="text-slate-500 hover:text-slate-800 font-bold px-6 py-3 rounded-xl hover:bg-white transition-colors">← Stillere Dön</button>
+                    <button onclick="showSection('practice')" class="bg-gradient-to-r from-brand-orange to-red-500 text-white px-8 py-3.5 rounded-xl font-bold shadow-lg hover:shadow-xl hover:scale-105 transition-all flex items-center">
+                        Vaka Analizine Geç 
+                        <svg class="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: ALIŞTIRMA (VAKA ANALİZİ) -->
+        <section id="section-practice" class="hidden-section fade-in">
+            <div class="glass-panel rounded-[2rem] p-8 md:p-10 relative overflow-hidden mb-8">
+                
+                <!-- Timer & Header -->
+                <div class="flex justify-between items-start mb-8 pb-6 border-b border-slate-200/60">
+                    <div class="flex items-center space-x-4">
+                        <div class="bg-white/80 rounded-2xl p-3 flex items-center space-x-4 border border-slate-200 shadow-sm" id="timer-box-practice">
+                            <div class="text-center px-2">
+                                <span class="block text-[10px] text-slate-400 font-extrabold uppercase tracking-widest">Kalan Süre</span>
+                                <span id="timer-display-practice" class="text-3xl font-heading font-black text-brand-orange">15:00</span>
+                            </div>
+                            <div class="flex flex-col space-y-1.5 border-l border-slate-200 pl-4 pr-1">
+                                <div class="flex space-x-1.5">
+                                    <button onclick="adjustTimer('practice', 1)" class="bg-slate-100 hover:bg-slate-200 text-slate-600 w-7 h-7 rounded-lg text-sm shadow-sm flex items-center justify-center transition font-bold">▲</button>
+                                    <button onclick="adjustTimer('practice', -1)" class="bg-slate-100 hover:bg-slate-200 text-slate-600 w-7 h-7 rounded-lg text-sm shadow-sm flex items-center justify-center transition font-bold">▼</button>
+                                </div>
+                                <button onclick="toggleTimer('practice')" id="timer-btn-practice" class="bg-gradient-to-r from-brand-orange to-red-500 text-white w-full py-1.5 rounded-lg text-xs font-extrabold shadow-md hover:shadow-lg transition">Başlat</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="bg-orange-100 text-brand-orange px-4 py-1.5 rounded-full text-xs font-extrabold tracking-widest uppercase inline-block mb-2 shadow-sm border border-orange-200">Bölüm 3: Alıştırma</span>
+                        <div class="hidden md:flex bg-white/80 text-slate-500 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 shadow-sm items-center justify-end">
+                            <svg class="w-4 h-4 mr-2 text-brand-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            Zorlu Seçim
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-10 text-center">
+                    <h2 class="text-4xl font-heading font-extrabold text-slate-800 mb-4">Zorlu Seçimler</h2>
+                    <p class="text-slate-600 text-lg font-medium max-w-3xl mx-auto">Hayatta karşımıza çıkan bazı durumlar bizi zorlayabilir. Sınıfı küçük gruplara ayırın. Her grup seçtiği vakayı inceleyerek nasıl bir karar vereceğini ve <strong>bu kararın hangi stili yansıttığını</strong> tartışsın.</p>
+                </div>
+
+                <div class="flex flex-col lg:flex-row gap-8">
+                    
+                    <!-- Sidebar Selector -->
+                    <div class="w-full lg:w-1/3 flex flex-col space-y-4">
+                        <div class="flex items-center space-x-2 mb-2">
+                            <span class="bg-slate-800 text-white w-8 h-8 flex items-center justify-center rounded-xl font-bold shadow">📁</span>
+                            <p class="text-sm text-slate-500 font-extrabold uppercase tracking-widest">Örnek Vakalar</p>
+                        </div>
+                        
+                        <button onclick="selectCase(1, this)" class="case-btn text-left p-6 rounded-2xl border-2 border-slate-200 bg-white/60 hover:border-brand-orange hover:bg-white hover:shadow-lg transition-all group relative overflow-hidden">
+                            <div class="absolute top-0 left-0 w-2 h-full bg-slate-300 group-hover:bg-brand-orange transition-colors indicator"></div>
+                            <span class="font-heading font-extrabold text-xl text-slate-800 group-hover:text-brand-orange block mb-2">Vaka 1</span>
+                            <span class="text-sm font-medium text-slate-600 line-clamp-2">Sınavda haksızlık ve kopya durumu...</span>
+                        </button>
+                        
+                        <button onclick="selectCase(2, this)" class="case-btn text-left p-6 rounded-2xl border-2 border-slate-200 bg-white/60 hover:border-brand-orange hover:bg-white hover:shadow-lg transition-all group relative overflow-hidden">
+                            <div class="absolute top-0 left-0 w-2 h-full bg-slate-300 group-hover:bg-brand-orange transition-colors indicator"></div>
+                            <span class="font-heading font-extrabold text-xl text-slate-800 group-hover:text-brand-orange block mb-2">Vaka 2</span>
+                            <span class="text-sm font-medium text-slate-600 line-clamp-2">Evde yalnızken içki teklifi...</span>
+                        </button>
+
+                        <button onclick="selectCase(3, this)" class="case-btn text-left p-6 rounded-2xl border-2 border-slate-200 bg-white/60 hover:border-brand-orange hover:bg-white hover:shadow-lg transition-all group relative overflow-hidden">
+                            <div class="absolute top-0 left-0 w-2 h-full bg-slate-300 group-hover:bg-brand-orange transition-colors indicator"></div>
+                            <span class="font-heading font-extrabold text-xl text-slate-800 group-hover:text-brand-orange block mb-2">Vaka 3</span>
+                            <span class="text-sm font-medium text-slate-600 line-clamp-2">Sosyal medyada ani paylaşım...</span>
+                        </button>
+                    </div>
+
+                    <!-- Output Area -->
+                    <div class="w-full lg:w-2/3">
+                        <div class="bg-white border-2 border-orange-200 rounded-[2rem] p-8 md:p-10 h-full min-h-[450px] shadow-xl relative flex flex-col">
+                            
+                            <!-- Placeholder -->
+                            <div id="case-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 z-10 bg-slate-50/50 rounded-[2rem]">
+                                <div class="bg-white p-6 rounded-full shadow-md mb-6 border border-slate-100">
+                                    <svg class="w-16 h-16 opacity-60 text-brand-orange" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                                </div>
+                                <p class="text-xl font-bold text-slate-600">Analiz etmek için soldan bir vaka seçin.</p>
+                            </div>
+
+                            <!-- Content -->
+                            <div id="case-content" class="hidden fade-in flex-grow flex flex-col">
+                                <div class="flex items-center space-x-3 mb-6 border-b border-orange-100 pb-6">
+                                    <span class="bg-gradient-to-r from-brand-orange to-red-500 text-white px-4 py-1.5 rounded-lg text-sm font-black tracking-wider uppercase shadow-md">Zorlu Seçim</span>
+                                    <h3 id="case-title" class="text-3xl font-heading font-black text-slate-800"></h3>
+                                </div>
+                                
+                                <div class="bg-orange-50 p-6 md:p-8 rounded-3xl shadow-inner border border-orange-100 mb-8 relative">
+                                    <div class="absolute -left-3 top-8 w-6 h-16 bg-brand-orange rounded-r-xl shadow-sm"></div>
+                                    <p id="case-desc" class="text-xl text-slate-800 font-serif leading-relaxed italic ml-4"></p>
+                                </div>
+                                
+                                <div class="bg-slate-800 rounded-3xl p-8 shadow-xl text-white mt-auto relative overflow-hidden">
+                                    <div class="absolute top-0 right-0 w-32 h-32 bg-brand-orange rounded-full mix-blend-overlay filter blur-3xl opacity-20"></div>
+                                    <h4 class="font-heading font-extrabold text-brand-orange mb-6 flex items-center text-2xl">
+                                        <span class="bg-white/10 p-2 rounded-xl mr-3">💬</span> Grupça Tartışın:
+                                    </h4>
+                                    <ul class="list-none space-y-4">
+                                        <li class="flex items-start bg-slate-700/50 p-4 rounded-2xl border border-slate-600">
+                                            <span class="text-brand-orange mr-4 text-xl mt-0.5">📌</span> 
+                                            <div><strong class="text-white text-lg">Kararınız Ne Olurdu?</strong> <br><span class="text-slate-300 font-medium text-base">Bu durumda siz ne yapardınız? (Neden yapardınız / Neden yapmazdınız?)</span></div>
+                                        </li>
+                                        <li class="flex items-start bg-slate-700/50 p-4 rounded-2xl border border-slate-600">
+                                            <span class="text-brand-green mr-4 text-xl mt-0.5">📌</span> 
+                                            <div><strong class="text-white text-lg">Hangi Yöntemi Seçtiniz?</strong> <br><span class="text-slate-300 font-medium text-base">Vardığınız karar ani bir karar mı, kararsızlık mı yoksa sorumlu bir karar mıydı?</span></div>
+                                        </li>
+                                        <li class="flex items-start bg-slate-700/50 p-4 rounded-2xl border border-slate-600">
+                                            <span class="text-brand-blue mr-4 text-xl mt-0.5">📌</span> 
+                                            <div><strong class="text-white text-lg">Alternatifler ve Sonuçlar:</strong> <br><span class="text-slate-300 font-medium text-base">Farklı bir yöntem kullansaydınız sonuç (olumlu/olumsuz) nasıl değişirdi?</span></div>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-12 flex flex-col sm:flex-row justify-between items-center gap-4 border-t border-slate-200/60 pt-6">
+                    <button onclick="showSection('sort')" class="text-slate-500 hover:text-slate-800 font-bold px-6 py-3 rounded-xl hover:bg-white transition-colors">← Sınıflandırmaya Dön</button>
+                    <button onclick="showSection('exit')" class="bg-gradient-to-r from-brand-green to-teal-600 text-white px-10 py-4 rounded-full font-bold shadow-glow-green hover:scale-105 transition-all flex items-center text-lg">
+                        Dersi Bitir & Çıkış Kartı 
+                        <svg class="w-6 h-6 ml-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: KAPANIŞ VE DEĞERLENDİRME -->
+        <section id="section-exit" class="hidden-section fade-in">
+            <div class="glass-panel rounded-[2rem] p-8 md:p-12 relative overflow-hidden border-t-8 border-t-brand-green">
+                <div class="absolute -top-32 -left-32 w-64 h-64 bg-emerald-100 rounded-full mix-blend-multiply opacity-50 blur-3xl"></div>
+                
+                <div class="flex justify-between items-start mb-10 pb-6 border-b border-slate-200/60 relative z-10">
+                     <div class="bg-white/80 rounded-2xl p-3 flex items-center space-x-4 border border-slate-200 shadow-sm" id="timer-box-exit">
+                        <div class="text-center px-2">
+                            <span class="block text-[10px] text-slate-400 font-extrabold uppercase tracking-widest">Kalan Süre</span>
+                            <span id="timer-display-exit" class="text-3xl font-heading font-black text-brand-green">05:00</span>
+                        </div>
+                        <div class="flex flex-col space-y-1.5 border-l border-slate-200 pl-4 pr-1">
+                            <div class="flex space-x-1.5">
+                                <button onclick="adjustTimer('exit', 1)" class="bg-slate-100 hover:bg-slate-200 text-slate-600 w-7 h-7 rounded-lg text-sm shadow-sm flex items-center justify-center transition font-bold">▲</button>
+                                <button onclick="adjustTimer('exit', -1)" class="bg-slate-100 hover:bg-slate-200 text-slate-600 w-7 h-7 rounded-lg text-sm shadow-sm flex items-center justify-center transition font-bold">▼</button>
+                            </div>
+                            <button onclick="toggleTimer('exit')" id="timer-btn-exit" class="bg-gradient-to-r from-brand-green to-teal-500 text-white w-full py-1.5 rounded-lg text-xs font-extrabold shadow-md hover:shadow-lg transition">Başlat</button>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="bg-emerald-100 text-emerald-800 px-4 py-1.5 rounded-full text-xs font-extrabold tracking-widest uppercase inline-block mb-2 shadow-sm border border-emerald-200">Bölüm 4: Yansıma</span>
+                        <div class="hidden md:flex bg-white/80 text-slate-500 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 shadow-sm items-center justify-end">
+                            <svg class="w-4 h-4 mr-2 text-brand-green" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                            Yansıma Eki: 4.3.3
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-center mb-12 relative z-10">
+                    <span class="inline-block bg-slate-800 text-white px-5 py-1.5 rounded-full text-xs font-extrabold tracking-widest mb-4 shadow-md">DEĞERLENDİRME</span>
+                    <h2 class="text-5xl font-heading font-black text-slate-900 mb-4">Çıkış Kartı</h2>
+                    <p class="text-slate-500 text-xl font-medium max-w-3xl mx-auto leading-relaxed">Bugünkü dersi özetlemek için aşağıdaki soruları düşünün ve cevaplarınızı sınıfla tartışın.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8 relative z-10">
+                    <!-- Q1 -->
+                    <div class="bg-white rounded-3xl p-8 text-center border-[3px] border-dashed border-brand-blue/30 shadow-sm hover:shadow-xl hover:border-brand-blue transition-all group relative overflow-hidden">
+                        <div class="w-16 h-16 bg-blue-100 text-brand-blue rounded-full flex items-center justify-center text-2xl font-black mx-auto mb-6 group-hover:scale-110 transition-transform shadow-sm">1</div>
+                        <h3 class="text-3xl font-heading font-extrabold text-slate-800 mb-4">NE?</h3>
+                        <p class="text-slate-600 font-semibold text-lg leading-relaxed">En etkili karar verme şeklinin hangisi olduğunu düşünüyorsunuz?</p>
+                    </div>
+                    <!-- Q2 -->
+                    <div class="bg-white rounded-3xl p-8 text-center border-[3px] border-dashed border-brand-orange/30 shadow-sm hover:shadow-xl hover:border-brand-orange transition-all group relative overflow-hidden">
+                        <div class="w-16 h-16 bg-orange-100 text-brand-orange rounded-full flex items-center justify-center text-2xl font-black mx-auto mb-6 group-hover:scale-110 transition-transform shadow-sm">2</div>
+                        <h3 class="text-3xl font-heading font-extrabold text-slate-800 mb-4">NE OLDU?</h3>
+                        <p class="text-slate-600 font-semibold text-lg leading-relaxed">Kendi karar verme şekliniz ile ilgili bugün ne öğrendiniz?</p>
+                    </div>
+                    <!-- Q3 -->
+                    <div class="bg-white rounded-3xl p-8 text-center border-[3px] border-dashed border-brand-green/30 shadow-sm hover:shadow-xl hover:border-brand-green transition-all group relative overflow-hidden">
+                        <div class="w-16 h-16 bg-green-100 text-brand-green rounded-full flex items-center justify-center text-2xl font-black mx-auto mb-6 group-hover:scale-110 transition-transform shadow-sm">3</div>
+                        <h3 class="text-3xl font-heading font-extrabold text-slate-800 mb-4">ŞİMDİ NE OLACAK?</h3>
+                        <p class="text-slate-600 font-semibold text-lg leading-relaxed">Sorumluluk alarak karar verme konusunda öğrendiklerinizi hayatınızda nasıl uygulayabilirsiniz?</p>
+                    </div>
+                </div>
+
+                <div class="mt-16 text-center">
+                    <button onclick="location.reload()" class="inline-flex items-center bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800 px-6 py-3 rounded-full font-bold transition-all group">
+                        <svg class="w-5 h-5 mr-2 transform group-hover:-rotate-180 transition-transform duration-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        Sunumu Başa Sar
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="mt-auto py-8 text-center text-slate-500 text-sm font-bold tracking-widest uppercase">
+        <p>&copy; 2024 Yaşam Becerileri Ders Modülü | Karar Verme Yöntemleri</p>
+    </footer>
+
+    <script>
+        // --- GLOBAL FUNCTION DEFINITIONS ---
+
+        window.showSection = function(sectionId) {
+            document.querySelectorAll('section').forEach(sec => {
+                sec.classList.add('hidden-section');
+            });
+            const targetSection = document.getElementById('section-' + sectionId);
+            if(targetSection) {
+                targetSection.classList.remove('hidden-section');
+            }
+            
+            document.querySelectorAll('#nav-container button').forEach(btn => {
+                btn.className = 'px-5 py-2 rounded-full text-sm font-bold text-slate-500 hover:bg-white hover:text-slate-800 transition-all whitespace-nowrap';
+            });
+            
+            const activeBtn = document.getElementById('nav-' + sectionId);
+            if(activeBtn) {
+                activeBtn.className = 'px-5 py-2 rounded-full text-sm font-bold text-white bg-gradient-to-r from-brand-blue to-brand-indigo shadow-md transition-all whitespace-nowrap';
+            }
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        window.toggleContent = function(id, btn) {
+            const el = document.getElementById(id);
+            if (el.classList.contains('show')) {
+                el.classList.remove('show');
+            } else {
+                el.classList.add('show');
+            }
+        };
+
+        // --- DRAG AND DROP & VALIDATION LOGIC ---
+        
+        window.allowDrop = function(ev) {
+            ev.preventDefault();
+            const dropZone = ev.target.closest('.drop-zone');
+            if (dropZone && dropZone.id !== 'pool-zone') {
+                dropZone.classList.add('drag-over');
+            }
+        }
+
+        window.dragLeave = function(ev) {
+            const dropZone = ev.target.closest('.drop-zone');
+            if (dropZone) {
+                dropZone.classList.remove('drag-over');
+            }
+        }
+
+        window.drag = function(ev) {
+            ev.dataTransfer.setData("text", ev.target.id);
+        }
+
+        window.drop = function(ev, expectedZone) {
+            ev.preventDefault();
+            var data = ev.dataTransfer.getData("text");
+            var draggedEl = document.getElementById(data);
+            var dropZone = ev.target.closest('.drop-zone');
+            
+            if (dropZone && draggedEl) {
+                dropZone.classList.remove('drag-over');
+                
+                // Öğeyi kutunun içindeki kapsayıcıya ekle
+                var container = dropZone.querySelector('.drop-container') || dropZone;
+                container.appendChild(draggedEl);
+                
+                // Clear any previous error states
+                draggedEl.classList.remove('ring-4', 'ring-red-500', 'error-shake');
+
+                // Style based on where it landed
+                if(dropZone.id === 'zone-indecision') {
+                    draggedEl.className = "draggable-item cursor-grab active:cursor-grabbing bg-white border-2 border-slate-300 shadow-sm px-4 py-2 rounded-xl text-sm font-bold text-slate-700 w-full flex items-center";
+                } else if(dropZone.id === 'zone-snap') {
+                    draggedEl.className = "draggable-item cursor-grab active:cursor-grabbing bg-white border-2 border-orange-300 shadow-sm px-4 py-2 rounded-xl text-sm font-bold text-orange-800 w-full flex items-center";
+                } else if(dropZone.id === 'zone-responsible') {
+                    draggedEl.className = "draggable-item cursor-grab active:cursor-grabbing bg-white border-2 border-emerald-300 shadow-sm px-4 py-2 rounded-xl text-sm font-bold text-emerald-800 w-full flex items-center";
+                } else {
+                    // Back to pool
+                    draggedEl.className = "draggable-item cursor-grab active:cursor-grabbing bg-white border border-slate-200 shadow-md px-5 py-3 rounded-2xl text-base font-bold text-slate-700 flex items-center";
+                }
+            }
+        }
+
+        window.checkSortAnswers = function() {
+            const feedbackContainer = document.getElementById('sort-feedback');
+            feedbackContainer.innerHTML = '';
+            feedbackContainer.classList.remove('hidden');
+            
+            let hasErrors = false;
+            let totalPlaced = 0;
+
+            const zones = [
+                { id: 'zone-indecision', type: 'indecision', name: 'Kararsızlık' },
+                { id: 'zone-snap', type: 'snap', name: 'Ani Kararlar' },
+                { id: 'zone-responsible', type: 'responsible', name: 'Sorumlu Kararlar' }
+            ];
+
+            zones.forEach(zone => {
+                const zoneEl = document.getElementById(zone.id);
+                const items = zoneEl.querySelectorAll('.draggable-item');
+                
+                items.forEach(item => {
+                    totalPlaced++;
+                    const expected = item.getAttribute('data-expected');
+                    
+                    item.classList.remove('ring-4', 'ring-red-500', 'error-shake');
+
+                    if(expected !== zone.type) {
+                        hasErrors = true;
+                        item.classList.add('ring-4', 'ring-red-500', 'error-shake');
+                        
+                        const text = item.innerText.replace(/^[^\s]+\s/, ''); // Remove emoji for text
+                        
+                        let correctZoneName = expected === 'responsible' ? 'Sorumlu Kararlar' : (expected === 'snap' ? 'Ani Kararlar' : 'Kararsızlık');
+                        
+                        const feedbackHtml = `
+                            <div class="bg-white border-l-8 border-red-500 p-5 rounded-2xl shadow-md flex items-start">
+                                <span class="text-red-500 text-2xl mr-4 mt-1">⚠️</span>
+                                <div>
+                                    <p class="font-bold text-slate-800 text-lg mb-1">"${text}" yanlış grupta!</p>
+                                    <p class="text-slate-600 font-medium">Bu karar aslında <strong class="bg-red-50 text-red-700 px-2 py-0.5 rounded">${correctZoneName}</strong> gerektirir.</p>
+                                    <p class="text-sm text-slate-500 mt-2 bg-slate-50 p-2 rounded border border-slate-100">
+                                        Hayatınızı veya sağlığınızı ciddi şekilde etkileyecek konularda (üniversite, dövme, alkol vb.) <strong>sorumluluk almak</strong> zorundasınız. Kıyafet gibi telafisi kolay kararlar anlık verilebilir.
+                                    </p>
+                                </div>
+                            </div>
+                        `;
+                        feedbackContainer.insertAdjacentHTML('beforeend', feedbackHtml);
+                    }
+                });
+            });
+
+            if (totalPlaced === 0) {
+                feedbackContainer.innerHTML = `
+                    <div class="bg-amber-50 border-l-8 border-amber-400 p-5 rounded-2xl shadow-sm flex items-center">
+                        <span class="text-amber-500 text-3xl mr-4">☝️</span>
+                        <p class="font-bold text-amber-800 text-lg">Havuzdan seçim yapmadınız! Kutucukları sürükleyip doğru yerlere bırakın.</p>
+                    </div>`;
+                return;
+            }
+
+            if (!hasErrors) {
+                if (totalPlaced < 11) {
+                     feedbackContainer.innerHTML = `
+                    <div class="bg-blue-50 border-l-8 border-blue-400 p-5 rounded-2xl shadow-sm flex items-center">
+                        <span class="text-blue-500 text-3xl mr-4">👍</span>
+                        <p class="font-bold text-blue-800 text-lg">Şu ana kadar yerleştirdikleriniz doğru! Ancak havuzda kalanları da yerleştirmelisiniz.</p>
+                    </div>`;
+                } else {
+                    feedbackContainer.innerHTML = `
+                        <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-300 p-6 rounded-3xl shadow-lg flex items-center transform transition hover:scale-105">
+                            <span class="text-emerald-500 text-5xl mr-5">🏆</span>
+                            <div>
+                                <h3 class="font-heading font-extrabold text-emerald-800 text-2xl mb-1">Mükemmel!</h3>
+                                <p class="text-emerald-700 font-semibold text-lg">Tüm kararları harika sınıflandırdınız. Hangi durumlarda sorumluluk almanız gerektiğini çok iyi biliyorsunuz.</p>
+                            </div>
+                        </div>`;
+                }
+            }
+        };
+
+        // --- CASE LOGIC ---
+        const cases = [
+            { 
+                id: 1, 
+                title: "Vaka 1: Sınav Adaletsizliği", 
+                desc: "Sıra arkadaşınız çan eğrisi yöntemiyle yapılan bir sınavda kopya çekerek 100 aldı. Eğri yükseldiği için siz almanız gerekenden daha düşük bir not aldınız. Bunu öğretmeninize söyler miydiniz? Neden?" 
+            },
+            { 
+                id: 2, 
+                title: "Vaka 2: Gizli Parti Teklifi", 
+                desc: "Bir arkadaşınızın evindesiniz, ailesi evde değil. Size bir şişe bira ikram ediyor ve 'onlar gelene kadar nefesimizde koku kalmaz' diyor. Daha önce hiç içmediniz ve ailenizi hayal kırıklığına uğratmak istemiyorsunuz. Ne yapardınız?" 
+            },
+            { 
+                id: 3, 
+                title: "Vaka 3: İnternet Paylaşımı", 
+                desc: "Çok öfkeli bir anınızda, kavga ettiğiniz başka bir arkadaşınız hakkında sosyal medyada ağır sözler içeren bir hikaye (story) paylaşmak üzeresiniz. Gönder (Send) tuşuna basar mıydınız? Neden?" 
+            }
+        ];
+
+        window.selectCase = function(id, btnEl) {
+            const selected = cases.find(c => c.id === id);
+            
+            document.getElementById('case-placeholder').classList.add('hidden');
+            const contentDiv = document.getElementById('case-content');
+            contentDiv.classList.remove('hidden');
+            contentDiv.classList.remove('fade-in');
+            void contentDiv.offsetWidth;
+            contentDiv.classList.add('fade-in');
+            
+            document.getElementById('case-title').innerText = selected.title;
+            document.getElementById('case-desc').innerText = `"${selected.desc}"`;
+            
+            document.querySelectorAll('.case-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-brand-orange', 'bg-white', 'shadow-lg', 'border-brand-orange');
+                btn.classList.add('border-slate-200', 'bg-white/60');
+                const indicator = btn.querySelector('.indicator');
+                if(indicator) { indicator.classList.remove('bg-brand-orange'); indicator.classList.add('bg-slate-300'); }
+            });
+            
+            btnEl.classList.add('ring-2', 'ring-brand-orange', 'bg-white', 'shadow-lg', 'border-brand-orange');
+            btnEl.classList.remove('border-slate-200', 'bg-white/60');
+            const activeIndicator = btnEl.querySelector('.indicator');
+            if(activeIndicator) { activeIndicator.classList.add('bg-brand-orange'); activeIndicator.classList.remove('bg-slate-300'); }
+        };
+
+        // --- TIMER LOGIC ---
+        // Total 40 min -> Intro: 10m, Sort: 10m, Practice: 15m, Exit: 5m
+        const timerData = {
+            'intro': { total: 600, current: 600, interval: null, running: false },    
+            'sort': { total: 600, current: 600, interval: null, running: false },   
+            'practice': { total: 900, current: 900, interval: null, running: false }, 
+            'exit': { total: 300, current: 300, interval: null, running: false }      
+        };
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function updateDisplay(id) {
+            const display = document.getElementById(`timer-display-${id}`);
+            const box = document.getElementById(`timer-box-${id}`);
+            if (display) {
+                display.innerText = formatTime(timerData[id].current);
+                if (timerData[id].current === 0) {
+                    box.classList.add('timer-finished');
+                } else {
+                    box.classList.remove('timer-finished');
+                }
+            }
+        }
+
+        window.adjustTimer = function(id, minutes) {
+            if (timerData[id].running) return;
+            const newTime = timerData[id].current + (minutes * 60);
+            if (newTime >= 0) {
+                timerData[id].current = newTime;
+                timerData[id].total = newTime;
+                updateDisplay(id);
+            }
+        };
+
+        window.toggleTimer = function(id) {
+            const btn = document.getElementById(`timer-btn-${id}`);
+            if (!timerData[id].running) {
+                timerData[id].running = true;
+                btn.innerText = "Durdur";
+                // Style to red
+                btn.className = "bg-danger text-white w-full py-1.5 rounded-lg text-xs font-extrabold shadow-md hover:bg-red-600 transition";
+                
+                timerData[id].interval = setInterval(() => {
+                    if (timerData[id].current > 0) {
+                        timerData[id].current--;
+                        updateDisplay(id);
+                    } else {
+                        clearInterval(timerData[id].interval);
+                        timerData[id].running = false;
+                        btn.innerText = "Süre Bitti";
+                        updateDisplay(id);
+                    }
+                }, 1000);
+            } else {
+                clearInterval(timerData[id].interval);
+                timerData[id].running = false;
+                btn.innerText = "Devam Et";
+                // Revert color based on section
+                let gradient = id === 'intro' ? 'from-brand-indigo to-brand-purple' : 
+                               id === 'sort' ? 'from-brand-purple to-brand-pink' :
+                               id === 'practice' ? 'from-brand-orange to-red-500' : 'from-brand-green to-teal-500';
+                btn.className = `bg-gradient-to-r ${gradient} text-white w-full py-1.5 rounded-lg text-xs font-extrabold shadow-md hover:shadow-lg transition`;
+            }
+        };
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', function() {
+            window.showSection('intro');
+            Object.keys(timerData).forEach(key => updateDisplay(key));
+        });
+
+    </script>
+</body>
+</html>
